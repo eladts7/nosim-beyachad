@@ -1378,6 +1378,7 @@ async function onLiveAuth(u){
   else{me=null;reqPhone=null;}
   resetListeners();applyLiveGates();enterBoard();renderReqMine();renderAccount();renderBell();
   if(api.isAdmin)startDash();else stopDash();
+  clearTimeout(maybeTour._t);maybeTour._t=setTimeout(maybeTour,1800);
   if(u&&api.isAdmin&&!onLiveAuth._stats){onLiveAuth._stats=true;api.server('community-stats',{}).catch(()=>{});}
   if(u)subscribePush(false);renderPushNote();
   if(u&&!(api.profile||{}).orgApproved&&!onLiveAuth._tried){onLiveAuth._tried=true;
@@ -2025,7 +2026,7 @@ $('#nDays').innerHTML=DAYS.slice(0,6).map((d,i)=>`<label><input type="checkbox" 
 $('#nNeeds').innerHTML=NEEDS.map(n=>`<label><input type="checkbox" name="needs" value="${n.k}">${n.i} ${n.t}</label>`).join('');
 needDefaults();
 document.querySelector('.skip')?.addEventListener('click',e=>{e.preventDefault();document.getElementById('main').focus();});
-window.addEventListener('hashchange',()=>{closeDlg();route();renderBell();renderAccount();showInstall();clearTimeout(maybeTour._t);maybeTour._t=setTimeout(maybeTour,900);});route();setTimeout(showInstall,1500);maybeTour._t=setTimeout(maybeTour,2500);window.addEventListener('appinstalled',()=>{installEvt=null;showInstall();});
+window.addEventListener('hashchange',()=>{closeDlg();route();renderBell();renderAccount();showInstall();clearTimeout(maybeTour._t);maybeTour._t=setTimeout(maybeTour,900);});route();setTimeout(showInstall,1500);window.addEventListener('appinstalled',()=>{installEvt=null;showInstall();});
 if(DEMO){$('#demoBanner').hidden=false;document.querySelectorAll('[data-demo]').forEach(el=>el.hidden=false);$('#loginHint').textContent='גרסת הדגמה: לחצו "כניסה" גם בלי פרטים.';}
 try{api=DEMO?demoApi():await firebaseApi();}catch(x){console.error(x);toast('החיבור לשרת נכשל');api=demoApi();}
 enterBoard();renderReqMine();renderShabbat();renderBell();renderAccount();renderEasy();renderHomeLive();setInterval(()=>{renderShabbat();renderBell();},60000);
