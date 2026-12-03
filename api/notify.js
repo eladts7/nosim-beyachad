@@ -29,15 +29,18 @@ module.exports = async (req, res) => {
       }
     }
   }
+  // A thank-you from someone with no ride in common: allowed, but the push carries a fixed text
+  // (the words themselves stay on the community page) and is limited to a few per hour.
+  let text2 = text;
   if (!allowed && b.kind === 'thanks' && to.startsWith('drv:')) {
     const d = await db.doc('drivers/' + to.slice(4)).get();
-    if (d.exists) allowed = true;
+    if (d.exists && (await rateLimit(me.uid, 'thanks', 5))) { allowed = true; text2 = 'קיבלת תודה חדשה. אפשר לקרוא אותה בעמוד הקהילה.'; }
   }
   if (!allowed) return res.status(403).json({ ok: false });
   if (!me.isAdmin && !(await rateLimit(me.uid, 'notify', 60))) return res.status(429).json({ ok: false });
 
-  const ref = await db.collection('notifs').add({ to, text, link, at: Date.now(), read: false, by: me.uid });
+  const ref = await db.collection('notifs').add({ to, text: text2, link, at: Date.now(), read: false, by: me.uid });
   let sent = 0;
-  try { sent = await push(to, text, link); } catch (e) {}
+  try { sent = await push(to, text2, link); } catch (e) {}
   res.json({ ok: true, id: ref.id, sent });
 };

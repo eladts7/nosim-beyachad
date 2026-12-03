@@ -134,6 +134,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--brand);outline-o
 @media(max-width:860px){.site-foot{padding-bottom:110px}}
 .demo-bar{display:inline-flex;gap:6px;align-items:center;margin-inline:8px;white-space:nowrap}
 .demo-bar select{font:inherit;font-weight:700;padding:4px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.25);background:#fff}
+.tour-kicker{font-size:14px;font-weight:700;color:var(--accent);margin-bottom:6px}
+.tour h3{margin:0 0 8px;font-size:24px;outline:none}.tour p{font-size:17px;line-height:1.6;margin:0 0 14px}
+.tour-dots{display:flex;gap:6px;margin-bottom:14px}.tour-dots i{width:8px;height:8px;border-radius:50%;background:#d0d5dd}.tour-dots i.on{background:var(--brand);width:22px;border-radius:6px}
+.chip{min-height:34px}
 .amb-note{background:#fff1f0;border:1px solid #f3c2bd;color:#7a271a;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.55}
 .tag.delivery{background:#eef4ff;color:#1d4ed8;font-weight:700}
 .push-note{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--brand-soft);border:1px solid var(--brand);border-radius:12px;padding:12px 14px;margin:10px 0 4px;font-size:15px}
@@ -637,7 +641,7 @@ html.a-still *{animation:none!important;transition:none!important;scroll-behavio
             <div class="field"><label class="lbl req" for="dName">שם מלא</label><input id="dName" name="name" type="text" maxlength="80" autocomplete="name"></div>
             <div class="field"><label class="lbl req" for="dPhone">טלפון נייד</label><input id="dPhone" name="phone" type="tel" inputmode="tel" placeholder="05X-XXXXXXX" autocomplete="tel"></div>
             <div class="field"><label class="lbl req" for="dType">אני</label>
-              <select id="dType" name="type"><option value="taxi">נהג/ת מונית</option><option value="citizen">אזרח/ית עם רכב פרטי</option></select></div>
+              <select id="dType" name="type"><option value="taxi">נהג/ת מונית</option><option value="citizen">אזרח/ית עם רכב פרטי</option><option value="moto">רוכב/ת אופנוע או קטנוע (שליחויות בלבד)</option></select></div>
             <div class="field"><label class="lbl req" for="dArea">אזור / ערים שנוח לי</label><input id="dArea" name="area" type="text" maxlength="80" placeholder="למשל: רמת גן, תל אביב"></div>
           </div>
           <div class="checks" style="margin-top:12px"><label style="border-radius:12px;align-items:flex-start"><input type="checkbox" name="terms" value="1" style="margin-top:5px"><span>קראתי ואני מסכים/ה ל<a href="#terms">תנאי השימוש ולקוד ההתנהגות לנהגים</a>.</span></label></div>
@@ -815,7 +819,7 @@ html.a-still *{animation:none!important;transition:none!important;scroll-behavio
       <div id="aRepPane" hidden><div class="toolbar" id="rChips"></div><div class="list" id="aRepList"></div></div>
     </div>
   </section>
-  <footer class="site-foot"><a href="#terms">תנאי שימוש ופרטיות</a><a href="#access">הצהרת נגישות</a><a href="#about">מי אנחנו ויצירת קשר</a><span>זה לא שירות אמבולנס. בחירום: 101</span></footer>
+  <footer class="site-foot"><a href="#terms">תנאי שימוש ופרטיות</a><a href="#access">הצהרת נגישות</a><a href="#about">מי אנחנו ויצירת קשר</a><button class="linkbtn" data-act="tour" style="color:var(--muted)">סיור במערכת</button><span>זה לא שירות אמבולנס. בחירום: 101</span></footer>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="inst" id="inst" hidden></div>

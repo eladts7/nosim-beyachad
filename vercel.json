@@ -1,8 +1,6 @@
 {
   "crons": [
-    {
-      "path": "/api/community-stats",
-      "schedule": "0 3 * * *"
-    }
+    { "path": "/api/community-stats", "schedule": "0 3 * * *" },
+    { "path": "/api/reminders", "schedule": "0 10 * * *" }
   ]
 }

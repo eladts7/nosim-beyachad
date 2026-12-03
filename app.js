@@ -648,7 +648,20 @@ async function submitProfile(e){
 }
 
 /* --- לוח --- */
-function boardItems(){ return requests.filter(r=>!isExpired(r)&&!r.privPending&&nextOpenOcc(r)); }
+const typeHe=(d,long)=>d?.type==='taxi'?'נהג/ת מונית':d?.type==='moto'?'רוכב/ת אופנוע':long?'מתנדב/ת עם רכב פרטי':'אזרח/ית';
+/* רוכבי אופנוע רואים רק שליחויות שאינן גדולות */
+function boardItems(){ return requests.filter(r=>!isExpired(r)&&!r.privPending&&nextOpenOcc(r)&&(me?.type!=='moto'||(isDlv(r)&&r.itemSize!=='large'))); }
+function downloadIcs(r,date){
+  const p=n=>String(n).padStart(2,'0'),d=date.replace(/-/g,''),t=(r.time||'09:00').replace(':','');
+  let end=r.timeTo&&r.timeTo>r.time?r.timeTo:null;if(!end){const [h,m]=(r.time||'09:00').split(':').map(Number);end=p(Math.min(23,h+1))+':'+p(m);}
+  const x=s=>String(s||'').replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//nosim-beyachad//he','BEGIN:VEVENT','UID:'+r.id+'-'+d+'@nosim-beyachad',
+    'DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),'DTSTART;TZID=Asia/Jerusalem:'+d+'T'+t+'00','DTEND;TZID=Asia/Jerusalem:'+d+'T'+end.replace(':','')+'00',
+    'SUMMARY:'+x(`${isDlv(r)?'שליחות':'הסעה'} בהתנדבות: ${r.fromCity} ← ${r.toCity}`),'LOCATION:'+x([r.fromPlace,r.fromCity].filter(Boolean).join(', ')),
+    'DESCRIPTION:'+x(`${APP_NAME}. לתיאום: ${r.contactName||''} ${r.phone||''}. יעד: ${[r.toPlace,r.toCity].filter(Boolean).join(', ')}`),
+    'BEGIN:VALARM','TRIGGER:-PT2H','ACTION:DISPLAY','DESCRIPTION:'+x('תזכורת לנסיעה'),'END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}));a.download='nesia-'+date+'.ics';document.body.appendChild(a);a.click();a.remove();
+}
 function myItems(){
   const out=[];const t=todayStr();
   for(const r of requests){
@@ -718,8 +731,7 @@ function mineCard({r,kind,date}){
     ${cogNotice(r,true)}
     <div class="contact">לתיאום: <b>${esc(r.contactName)}</b>${r.kind==='org'?` (${esc(r.orgName)})`:''} · <span class="num">${esc(r.phone)}</span>
       <div class="actions" style="margin-top:8px"><a class="btn wa sm" target="_blank" rel="noopener" href="${waLink(r.phone,msg)}">וואטסאפ</a><a class="btn ghost sm" href="tel:${esc(cleanPhone(r.phone))}">התקשרות</a></div></div>
-    <div class="actions">${navBtns}</div>
-    <p class="hint" style="margin:6px 0 0">בגרסה המלאה הניווט יוביל לכתובת המדויקת, שתיפתח רק לך.</p>
+    <div class="actions">${navBtns}<button class="btn ghost sm" data-act="ics" data-id="${r.id}" data-date="${date}">הוספה ליומן</button></div>
     <div class="actions">${doneBtn}<button class="btn ghost sm" data-act="report" data-id="${r.id}" data-by="driver" data-date="${date}">דיווח על בעיה</button>${relBtn}</div></article>`;
 }
 function renderBoard(){
@@ -780,7 +792,7 @@ function renderRewards(){
   <div class="rw-hero">
     <div class="rw-avatar">${esc(initials)}</div>
     <div><div class="rw-name">${esc(me.name)}</div>
-      <div class="rw-sub">${me.type==='taxi'?'נהג/ת מונית':'אזרח/ית'} מתנדב/ת${me.verification?.status==='approved'?' · ✓ מאומת/ת':''}${since?` · מתנדב/ת מאז ${since}`:''}</div></div>
+      <div class="rw-sub">${typeHe(me)} מתנדב/ת${me.verification?.status==='approved'?' · ✓ מאומת/ת':''}${since?` · מתנדב/ת מאז ${since}`:''}</div></div>
   </div>
   <div class="rw-stats">
     <div><b>${s.rides}</b><span>נסיעות</span></div>
@@ -898,7 +910,7 @@ function renderCommunity(){
   </div>
   ${star?`<div class="cm-hero" role="button" tabindex="0" data-act="cmDriver" data-id="${star.w.id}"><div class="cm-hero-badge">נהג/ת השבוע</div>
     <div class="cm-hero-row"><div class="rw-avatar">${esc(star.w.name.split(' ').map(x=>x[0]).slice(0,2).join(''))}</div>
-    <div><div class="rw-name">${esc(shortName(star.w))}</div><div class="rw-sub">${esc(cityOf(star.w))} · ${star.w.type==='taxi'?'נהג/ת מונית':'מתנדב/ת עם רכב פרטי'}</div></div></div>
+    <div><div class="rw-name">${esc(shortName(star.w))}</div><div class="rw-sub">${esc(cityOf(star.w))} · ${typeHe(star.w,1)}</div></div></div>
     <p class="cm-quote">״${esc((star.w.thanks||[])[0]?.text||'תודה שאת/ה שם בשבילנו כל שבוע.')}״</p>
     <div class="cm-why">${star.c.i} ${esc(star.c.t)}: ${esc(star.c.why(star.w))}</div>
     <div class="cm-more">לפרופיל ולשליחת תודה ←</div></div>`:''}
@@ -931,7 +943,7 @@ function cmDriverDlg(id){
   const d=commDrivers.find(x=>x.id===id);if(!d)return;
   const wins=CATS.filter(c=>(d.fun?.[c.k]||0)>0).map(c=>`<span class="tag">${c.i} ${esc(c.t)}</span>`).join(' ');
   const since=d.joinedAt?new Date(d.joinedAt).toLocaleDateString('he-IL',{month:'long',year:'numeric'}):'';
-  openDlg(`<div class="cm-hero-row" style="margin-bottom:10px"><div class="rw-avatar">${initials(d)}</div><div><h2 style="margin:0">${esc(shortName(d))}</h2><div class="hint">${esc(cityOf(d))} · ${d.type==='taxi'?'נהג/ת מונית':'מתנדב/ת עם רכב פרטי'}${since?` · בקהילה מ${since}`:''}</div></div></div>
+  openDlg(`<div class="cm-hero-row" style="margin-bottom:10px"><div class="rw-avatar">${initials(d)}</div><div><h2 style="margin:0">${esc(shortName(d))}</h2><div class="hint">${esc(cityOf(d))} · ${typeHe(d,1)}${since?` · בקהילה מ${since}`:''}</div></div></div>
     <div class="cm-stats" style="margin:8px 0"><div><b>${ridesOfDriver(d)}</b><span>נסיעות</span></div><div><b>${d.fun?.thanks||0}</b><span>תודות</span></div><div><b>${d.fun?.streak||0}</b><span>שבועות ברצף</span></div></div>
     ${wins?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${wins}</div>`:''}
     ${(d.languages||[]).length?`<p class="hint">${esc(d.languages.join(', '))}</p>`:''}
@@ -1526,7 +1538,7 @@ function renderAdmin(){
       ${(d.orgRequests||[]).length?`<div class="hint">ביקש/ה אישור מ: ${d.orgRequests.map(o=>`<button class="linkbtn" data-act="orgGrant" data-id="${d.id}" data-org="${esc(o)}">✓ ${esc(o)}</button>`).join(' ')}</div>`:''}
       ${v.status==='approved'?`<div class="org-add"><select data-orgsel>${orgs.filter(o=>!(d.orgApprovals||[]).includes(o)).map(o=>`<option>${esc(o)}</option>`).join('')}</select><button class="btn ghost sm" data-act="orgGrant" data-id="${d.id}">הוספת אישור עמותה</button></div>`:''}</div>`;
     return `<article class="item ${d.active?'':'inactive'} ${hiDriver===d.id?'hilite':''}" id="drv-${d.id}">
-    <div class="item-top"><span class="when">${esc(d.name)} <span class="tag">${d.type==='taxi'?'נהג/ת מונית':'אזרח/ית'}</span></span><span class="badge v-${v.status}">${v.status==='approved'?'✓ מאומת/ת ע״י נוסעים ביחד':VSTATUS[v.status]}</span></div>
+    <div class="item-top"><span class="when">${esc(d.name)} <span class="tag">${typeHe(d)}</span></span><span class="badge v-${v.status}">${v.status==='approved'?'✓ מאומת/ת ע״י נוסעים ביחד':VSTATUS[v.status]}</span></div>
     <div class="meta" style="margin-top:6px"><span>${esc(d.area)}</span><span dir="ltr">${esc(d.phone)}</span>${d.accessible?'<span class="tag">נגיש</span>':''}
       <button class="linkbtn" data-act="ridesOf" data-q="${esc(d.name)}">נסיעות קבועות: <b>${rideCount(d.id,'taken')}</b></button><button class="linkbtn" data-act="ridesOf" data-q="${esc(d.name)}">בוצעו: <b>${rideCount(d.id,'done')}</b></button>
       ${expired.length?`<span class="tag need">פג תוקף: ${expired.map(k=>DOCS[k].title).join(', ')}</span>`:''}</div>
@@ -1648,6 +1660,46 @@ async function setDemoRole(role){demoRole=role;lsSet('rides-demo-role',role);
   location.hash={guest:'#home',org:'#need',private:'#need',driver:'#drive',newdriver:'#drive',admin:'#admin'}[role];
   if(ph)setTimeout(()=>document.querySelector('[data-act=ntab][data-tab=mine]')?.click(),60);
   toast('צפייה כ'+DEMO_ROLES.find(x=>x[0]===role)[1]);}
+/* ===== סיור במערכת: קצר, לפי התפקיד, מוצג פעם אחת ונפתח שוב מהקישור בתחתית העמוד ===== */
+const TOURS={
+  general:{name:'סיור קצר',steps:[
+    ['ברוכים הבאים לנוסעים ביחד','מחברים בין מי שצריך להגיע לטיפול, לבדיקה או לביקור, לבין נהגים מתנדבים מאומתים. הנסיעה בחינם, לגמרי.'],
+    ['צריכים הסעה?','בלשונית "צריך הסעה" מפרסמים בקשה. בבקשה הפשוטה עונים על שאלה אחת בכל פעם, ואפשר גם בדיבור. אנחנו מנסים לעזור, ולא מתחייבים שיימצא נהג.'],
+    ['רוצים להתנדב?','בלשונית "נהגים" נרשמים ומעלים רישיון וביטוח. אחרי אישור בוחרים רק נסיעות שמתאימות לאזור ולזמן שלכם.'],
+    ['הקהילה','בעמוד הקהילה נהגים מקבלים תודות מנוסעים ומעמותות, והוקרה שבועית.'],
+    ['נגישות והתראות','בכפתור הנגישות למעלה מגדילים טקסט ומחזקים ניגודיות. בפעמון מופיעים העדכונים. אפשר גם להתקין את האתר כאפליקציה במסך הבית.']]},
+  driver:{name:'סיור לנהגים',steps:[
+    ['לוח הנסיעות','ב"נסיעות פתוחות" מופיע כל מה שמחכה לנהג. הסינונים "באזור שלי" ו"בזמנים שלי" מראים רק מה שמתאים לך.'],
+    ['לוקחים נסיעה','לוחצים "אני לוקח/ת". בנסיעה שבועית בוחרים אם רק פעם אחת או באופן קבוע. שם וטלפון של איש הקשר נפתחים רק אחרי שלקחת.'],
+    ['ביום הנסיעה','בלשונית "שלי" יש ניווט לאיסוף וליעד, וואטסאפ והתקשרות לאיש הקשר, והוספה ליומן. מעדכנים "יצאתי לדרך", "אספתי" ו"הגענו".'],
+    ['משהו השתנה?','מחזירים את הנסיעה ללוח מוקדם ככל האפשר, רצוי 24 שעות מראש, כדי שנהג אחר יספיק לקחת.'],
+    ['תזכורות והתראות','יום לפני כל נסיעה מגיעה תזכורת. כדאי להפעיל "התראות לטלפון" כדי לדעת מיד על נסיעה חדשה באזור שלך.']]},
+  requester:{name:'סיור למבקשי הסעה',steps:[
+    ['מפרסמים בקשה','"בקשה פשוטה" שואלת שאלה אחת בכל פעם. ב"טופס מלא" יש גם נסיעה שבועית קבועה, טווח שעות גמיש ושליחות של תרופות או ציוד.'],
+    ['מה הנהגים רואים','בלוח מופיעים רק עיר, שעה וצרכים. שם, טלפון והערות נפתחים רק לנהג/ת שלקח/ה את הנסיעה.'],
+    ['עוקבים','בלשונית "הנסיעות שלנו" רואים מי לקח כל נסיעה ואיפה היא עומדת: שובץ, בדרך, בנסיעה, הגיעו.'],
+    ['אם אין נהג','יום לפני הנסיעה מגיעה תזכורת, וגם עדכון אם עדיין אין נהג. אנחנו לא מתחייבים להסעה, ולכן כדאי להכין חלופה לנסיעות חשובות.'],
+    ['אחרי הנסיעה','מאשרים שהנסיעה בוצעה, נותנים משוב, ואפשר לשלוח תודה לנהג/ת. זה מה שמחזיר אותם לנסיעה הבאה.']]},
+  admin:{name:'סיור לצוות',steps:[
+    ['מה דורש טיפול','הכרטיסים הצבעוניים למעלה הם רשימת המשימות: נסיעות קרובות בלי נהג, נהגים וארגונים שממתינים לאישור, דיווחים ופניות. לחיצה מובילה ישר לשם.'],
+    ['נסיעות','בכל נסיעה פתוחה אפשר לשבץ נהג/ת ידנית או לשתף לקבוצת וואטסאפ, בלי פרטים אישיים. "ייצוא לאקסל" מוריד את כל הנסיעות לדיווח.'],
+    ['נהגים','בלשונית "נהגים" בודקים רישיון, ביטוח ואישור משטרה, ומאשרים או מחזירים לתיקון. רק נהג מאומת יכול לקחת נסיעות.'],
+    ['ארגונים ומבקשים פרטיים','מאשרים ארגון אחרי שיחת היכרות. מנהל/ת הארגון מוסיף/ה אנשי צוות בעצמו/ה. מבקשים פרטיים עוברים אימות קצר ומכסה חודשית.'],
+    ['צוות','בלשונית "צוות" מוסיפים אנשים עם גישת ניהול מלאה, לפי חשבון גוגל. מוסיפים רק מי שסומכים עליו.']]}
+};
+let tourS={k:'general',i:0};
+function tourFor(){const v=(location.hash||'#home').slice(1);return v==='admin'&&adminOn?'admin':v==='drive'&&me?'driver':v==='need'?'requester':'general';}
+function tourDlg(k,i){const T=TOURS[k]||TOURS.general;i=Math.max(0,Math.min(T.steps.length-1,i||0));tourS={k,i};const s=T.steps[i],last=i===T.steps.length-1;
+  try{localStorage.setItem('nb-tour-'+k,'1');}catch(e){}
+  openDlg(`<div class="tour"><div class="tour-kicker">${T.name} · ${i+1} מתוך ${T.steps.length}</div><h3 tabindex="-1" id="tourH">${s[0]}</h3><p>${s[1]}</p>
+    <div class="tour-dots" aria-hidden="true">${T.steps.map((_,j)=>`<i class="${j===i?'on':''}"></i>`).join('')}</div>
+    <div class="actions">${last?'<button class="btn brand" data-act="tourEnd">סיימתי, תודה</button>':'<button class="btn brand" data-act="tourNext">הבא</button>'}${i?'<button class="btn ghost" data-act="tourPrev">הקודם</button>':''}${last?'':'<button class="btn ghost" data-act="tourEnd">דילוג</button>'}</div></div>`);
+  document.getElementById('tourH')?.focus();}
+/* מוצג לבד רק במערכת האמיתית, פעם אחת לכל תפקיד, ורק כשאין חלון אחר פתוח */
+function maybeTour(){if(DEMO)return;if($('#dlgBg').classList.contains('open')||document.getElementById('editBg')?.classList.contains('open'))return;
+  const k=tourFor();if(k==='requester'&&!api?.uid)return;
+  let seen=true;try{seen=!!localStorage.getItem('nb-tour-'+k);}catch(e){}
+  if(!seen)tourDlg(k,0);}
 function delAcctDlg(){openDlg(`<h3>מחיקת החשבון</h3><p>נמחקים לצמיתות: הפרופיל, פרטי הקשר, מסמכי הנהג, האימות וההתראות. נסיעות פתוחות שפרסמת יבוטלו. נסיעות שכבר בוצעו נשארות לסטטיסטיקה, בלי שם ובלי טלפון.</p>
   <p class="hint">אי אפשר לבטל את המחיקה. כדי לאשר, כתבו את המילה <b>מחיקה</b>.</p>
   <div class="field"><label class="lbl" for="delConfirm">אישור</label><input id="delConfirm" type="text" autocomplete="off"></div>
@@ -1674,7 +1726,7 @@ function virtualNotifs(){
   const out=[];const tmr=addDays(1);
   const T=myTargets();
   if(me&&T.includes('drv:'+me.id))for(const it of myItems())if(it.date===tmr)out.push({virt:true,text:`תזכורת: מחר ב-${tw(it.r)} ${isDlv(it.r)?'שליחות':'נסיעה'} מ${it.r.fromCity} ל${it.r.toCity}`,link:'#drive'});
-  if(reqPhone&&T.includes(myReqKey()))for(const r of requests)if(isMine(r)&&r.status!=='cancelled')for(const d of occDates(r,2))if(!driverFor(r,d)&&hoursUntil(d,r.time)<=24&&hoursUntil(d,r.time)>0)out.push({virt:true,text:`לנסיעה ${fmtDate(d)} ב-${r.time} מ${r.fromCity} עדיין אין נהג. הצוות שלנו מטפל.`,link:'#need'});
+  if(reqPhone&&T.includes(myReqKey()))for(const r of requests)if(isMine(r)&&r.status!=='cancelled')for(const d of occDates(r,2))if(!driverFor(r,d)&&hoursUntil(d,r.time)<=24&&hoursUntil(d,r.time)>0)out.push({virt:true,text:`לנסיעה ${fmtDate(d)} ב-${r.time} מ${r.fromCity} עדיין אין נהג/ת. ממשיכים לחפש, וכדאי להכין חלופה.`,link:'#need'});
   if(adminOn&&T.includes('admin')){const u=urgentRides().length;if(u)out.push({virt:true,text:`${u===1?'נסיעה אחת':u+' נסיעות'} ב-24 השעות הקרובות בלי נהג`,link:'#admin'});}
   return out;
 }
@@ -1685,7 +1737,7 @@ function renderBell(){
   if($('#bellPanel').hidden)return;
   $('#bellPanel').innerHTML=`<div class="bell-head"><b>התראות</b><span><button class="linkbtn" data-act="bellRead">סימון הכל כנקרא</button> <button class="x-mini" style="font-size:20px;color:var(--muted)" data-act="bellClose" aria-label="סגירה">×</button></span></div>
     ${[...v,...mine].length?[...v,...mine].slice(0,30).map(n=>`<button class="bell-item ${n.read?'':'unread'}" data-act="bellGo" data-id="${n.id||''}" data-link="${esc(n.link||'')}">${esc(n.text)}${n.at?`<span class="hint">${new Date(n.at).toLocaleString('he-IL',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'numeric'})}</span>`:''}</button>`).join(''):'<div class="empty" style="padding:20px">אין התראות כרגע</div>'}
-    <p class="hint" style="margin:8px 4px 0">בגרסה המלאה ההתראות יגיעו גם בוואטסאפ או ב-SMS.</p>`;
+    <p class="hint" style="margin:8px 4px 0">יום לפני כל נסיעה נשלחת תזכורת. כדי לקבל התראות גם כשהאפליקציה סגורה, מפעילים "התראות לטלפון" בחשבון.</p>`;
 }
 
 /* ===== דיאלוגים: דיווח, סיבת ביטול, משוב ===== */
@@ -1888,6 +1940,11 @@ document.addEventListener('click',async e=>{
     case 'teamAdd':{const i=$('#teamEmail'),e=(i.value||'').trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){toast('כתובת מייל לא תקינה');break;}try{await api.addAdmin(e);toast('נוסף/ה לצוות');renderTeam();}catch(x){toast('לא הצלחנו להוסיף');}break;}
     case 'teamDel':{const e=el.dataset.e;if(e===(api.email||'').toLowerCase()){toast('אי אפשר להסיר את עצמך');break;}if(!armed(el,'להסיר? לחצו שוב'))return;try{await api.removeAdmin(e);toast('הוסר/ה מהצוות');renderTeam();}catch(x){toast('לא הצלחנו להסיר');}break;}
     case 'exportCsv':exportCsv();break;
+    case 'ics':{const r=reqById(el.dataset.id);if(r)downloadIcs(r,el.dataset.date);break;}
+    case 'tour':tourDlg(tourFor(),0);break;
+    case 'tourNext':tourDlg(tourS.k,tourS.i+1);break;
+    case 'tourPrev':tourDlg(tourS.k,tourS.i-1);break;
+    case 'tourEnd':closeDlg();break;
     case 'orgTeam':orgTeamDlg(el.dataset.org||'');break;
     case 'orgTeamAdd':{const e=($('#otEmail').value||'').trim().toLowerCase();el.disabled=true;try{await api.server('org-team',{action:'invite',email:e,role:$('#otRole').value,orgName:el.dataset.org||''});toast('נוסף/ה. הצירוף יקרה בכניסה הבאה');orgTeamDlg(el.dataset.org||'');}catch(x){el.disabled=false;toast(x.message);}break;}
     case 'orgTeamDel':{if(!armed(el,'להסיר? לחצו שוב'))return;try{await api.server('org-team',{action:'remove',email:el.dataset.e,orgName:el.dataset.org||''});toast('הוסר/ה');orgTeamDlg(el.dataset.org||'');}catch(x){toast(x.message);}break;}
@@ -1968,7 +2025,7 @@ $('#nDays').innerHTML=DAYS.slice(0,6).map((d,i)=>`<label><input type="checkbox" 
 $('#nNeeds').innerHTML=NEEDS.map(n=>`<label><input type="checkbox" name="needs" value="${n.k}">${n.i} ${n.t}</label>`).join('');
 needDefaults();
 document.querySelector('.skip')?.addEventListener('click',e=>{e.preventDefault();document.getElementById('main').focus();});
-window.addEventListener('hashchange',()=>{closeDlg();route();renderBell();renderAccount();showInstall();});route();setTimeout(showInstall,1500);window.addEventListener('appinstalled',()=>{installEvt=null;showInstall();});
+window.addEventListener('hashchange',()=>{closeDlg();route();renderBell();renderAccount();showInstall();clearTimeout(maybeTour._t);maybeTour._t=setTimeout(maybeTour,900);});route();setTimeout(showInstall,1500);maybeTour._t=setTimeout(maybeTour,2500);window.addEventListener('appinstalled',()=>{installEvt=null;showInstall();});
 if(DEMO){$('#demoBanner').hidden=false;document.querySelectorAll('[data-demo]').forEach(el=>el.hidden=false);$('#loginHint').textContent='גרסת הדגמה: לחצו "כניסה" גם בלי פרטים.';}
 try{api=DEMO?demoApi():await firebaseApi();}catch(x){console.error(x);toast('החיבור לשרת נכשל');api=demoApi();}
 enterBoard();renderReqMine();renderShabbat();renderBell();renderAccount();renderEasy();renderHomeLive();setInterval(()=>{renderShabbat();renderBell();},60000);
